@@ -1,14 +1,57 @@
 :root {
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
-  line-height: 1.4;
+  line-height: 1.5;
+  --bg: #f4f5fa;
+  --surface: #fff;
+  --border: #dcdfea;
+  --text: #171a28;
+  --muted: #5b6075;
+  --accent: #4f46e5;
+  --on-accent: #fff;
+  --accent-soft: #eeedfd;
+  --danger: #c62828;
+  --success: #17713f;
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101118;
+    --surface: #1a1c26;
+    --border: #33364a;
+    --text: #ececf4;
+    --muted: #a3a7bd;
+    --accent: #a5a0ff;
+    --on-accent: #15132e;
+    --accent-soft: #292750;
+    --danger: #ff8a80;
+    --success: #6fd69b;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+/* Stops focused candidates from scrolling in behind the sticky submit bar. */
+html { scroll-padding-bottom: 8rem; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
 }
 
 main {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.5rem 1rem;
+  overflow-wrap: anywhere;
 }
+
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0.5rem 0; }
+h2 { font-size: 1.05rem; margin: 1.75rem 0 0.5rem; }
+p { margin: 0.5rem 0; }
+a { color: var(--accent); }
 
 header, .row {
   display: flex;
@@ -20,40 +63,187 @@ header, .row {
 header { justify-content: space-between; }
 .grow, .row input { flex: 1; min-width: 0; }
 
-label { display: block; margin: 0.75rem 0; }
+label { display: block; margin: 1rem 0; font-weight: 600; }
 
 input:not([type=radio], [type=checkbox]), textarea, label > select {
   display: block;
-  box-sizing: border-box;
   width: 100%;
-  margin-top: 0.25rem;
+  margin-top: 0.35rem;
 }
 
-input, textarea, select, button { font: inherit; padding: 0.4rem 0.6rem; }
-button { cursor: pointer; }
-button:disabled { cursor: default; }
+.row input:not([type=radio], [type=checkbox]) { margin-top: 0; }
 
-button.link {
-  border: 0;
-  background: none;
-  padding: 0;
-  text-decoration: underline;
-  color: LinkText;
+input, textarea, select, button {
+  font: inherit;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
 }
 
-button.danger { color: #c62828; }
+input[type=radio], input[type=checkbox] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
 
-.choice { display: flex; gap: 0.5rem; align-items: center; }
-label.score { display: flex; justify-content: space-between; align-items: center; }
-label.score > select { width: auto; margin: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+button {
+  cursor: pointer;
+  font-weight: 600;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button:hover:not(:disabled) { filter: brightness(1.1); }
+button:disabled { cursor: default; opacity: 0.45; }
+
+button.secondary, button.danger, button.icon {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+button.danger { color: var(--danger); }
+
+ul { list-style: none; padding: 0; }
+
+ul > li {
+  margin: 0.5rem 0;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+ul > li > .row { margin: 0; }
+
+/* Voting page */
+
+.hero { margin-bottom: 1.5rem; }
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.badge.done { border-color: var(--success); color: var(--success); }
+
+.notice {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.name { margin: 0 0 1.5rem; }
+
+ol { list-style: none; margin: 0; padding: 0; }
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  margin: 0 0 0.5rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 500;
+}
+
+label.option { cursor: pointer; }
+label.option:hover { border-color: var(--accent); }
+label.option:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+label.option:has(:disabled) { cursor: default; }
+label.option:has(:disabled):hover:not(:has(:checked)) { border-color: var(--border); }
+
+button.option.add {
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+button.option.add:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+button.option.add:disabled { opacity: 0.7; }
+
+/* On very narrow screens the buttons wrap below the name instead of squeezing it. */
+.option.ranked { flex-wrap: wrap; border-color: var(--accent); background: var(--accent-soft); }
+.option.ranked .grow { flex-basis: 6rem; }
+
+.rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.rank.empty { border: 1px dashed var(--muted); background: none; color: var(--muted); }
+
+.controls { display: flex; gap: 0.25rem; margin-left: auto; }
+button.icon { width: 2.5rem; height: 2.5rem; padding: 0; }
+
+.option.score { flex-direction: column; align-items: stretch; gap: 0.5rem; }
+
+.scale { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.35rem; }
+.scale label { position: relative; margin: 0; cursor: pointer; text-align: center; }
+.scale input { position: absolute; opacity: 0; }
+
+.scale span {
+  display: block;
+  padding: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.scale input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.scale input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.scale input:disabled + span { cursor: default; opacity: 0.6; }
+
+/* Keeps the submit button in reach on long ballots. */
+.submit-bar {
+  position: sticky;
+  bottom: 0;
+  padding: 0.75rem 0 1rem;
+  background: var(--bg);
+  text-align: center;
+}
+
+.submit-bar p { margin: 0 0 0.5rem; }
+.submit-bar p:empty { margin: 0; }
+.submit-bar button { width: 100%; padding: 0.85rem; font-size: 1.05rem; }
+
+/* Results */
 
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #8884; }
-progress { width: 100%; }
+th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); }
+progress { width: 100%; accent-color: var(--accent); }
 .scroll { overflow-x: auto; }
+.scroll td, .scroll th { overflow-wrap: normal; }
 
 .winner td { font-weight: bold; }
 .eliminated { text-decoration: line-through; }
 .verdict { font-size: 1.2rem; font-weight: bold; }
-.muted { opacity: 0.7; }
-.error { color: #c62828; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.success { color: var(--success); }

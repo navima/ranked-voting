@@ -11,27 +11,6 @@ const request = (path, options = {}) => api(path, {
   headers: { Authorization: `Bearer ${token}`, 'X-Voter-Id': getVoterId() },
 });
 
-function askName() {
-  const input = h('input', { required: true, maxLength: 60, value: getVoterName() ?? '', autocomplete: 'name' });
-  return new Promise((resolve) => {
-    show(
-      h('h1', {}, 'What is your name?'),
-      h('form', {
-        onsubmit: (event) => {
-          event.preventDefault();
-          const name = input.value.trim();
-          if (!name) return;
-          setVoterName(name);
-          resolve(name);
-        },
-      },
-      h('label', {}, 'Name', input),
-      h('button', {}, 'Continue')),
-    );
-    input.focus();
-  });
-}
-
 // Each builder returns the form control for a voting system and a function reading the ballot from it.
 function choiceInput(poll, saved, multiple) {
   const inputs = poll.candidates.map((_, i) => h('input', {
@@ -41,58 +20,91 @@ function choiceInput(poll, saved, multiple) {
     disabled: poll.closed,
   }));
   return {
-    element: h('div', {}, poll.candidates.map((name, i) => h('label', { className: 'choice' }, inputs[i], name))),
+    element: h('div', {}, poll.candidates.map((name, i) => h('label', { className: 'option' },
+      inputs[i],
+      h('span', { className: 'grow' }, name)))),
     read: () => inputs.flatMap((input, i) => (input.checked ? [i] : [])),
   };
 }
 
 function scoreInput(poll, saved) {
-  const selects = poll.candidates.map((_, i) => {
-    const select = h('select', { disabled: poll.closed },
-      Array.from({ length: MAX_SCORE + 1 }, (__, score) => h('option', { value: String(score) }, String(score))));
-    select.value = String(saved?.[i] ?? 0);
-    return select;
-  });
+  const scales = poll.candidates.map((_, i) => Array.from({ length: MAX_SCORE + 1 }, (__, score) => h('input', {
+    type: 'radio',
+    name: `score-${i}`,
+    checked: score === (saved?.[i] ?? 0),
+    disabled: poll.closed,
+  })));
   return {
-    element: h('div', {}, poll.candidates.map((name, i) => h('label', { className: 'score' }, name, selects[i]))),
-    read: () => selects.map((select) => Number(select.value)),
+    element: h('div', {}, poll.candidates.map((name, i) => h('div', {
+      className: 'option score', role: 'radiogroup', 'aria-label': name,
+    },
+    h('span', { className: 'grow' }, name),
+    h('div', { className: 'scale' }, scales[i].map((radio, score) => h('label', {}, radio, h('span', {}, String(score)))))))),
+    read: () => scales.map((radios) => radios.findIndex((radio) => radio.checked)),
   };
 }
 
 function rankInput(poll, saved) {
   const ranking = [...(saved ?? [])];
   const element = h('div');
+  const unrankedCandidates = () => poll.candidates.map((_, i) => i).filter((i) => !ranking.includes(i));
 
-  const button = (text, label, onclick, disabled = false) => h('button', {
-    type: 'button', className: 'secondary', onclick, disabled: disabled || poll.closed, 'aria-label': label,
+  // Re-rendering replaces the pressed button, so put focus on the first of focusKeys that is still usable.
+  function update(change, ...focusKeys) {
+    change();
+    render();
+    focusKeys.map((key) => element.querySelector(`[data-key="${key}"]:not(:disabled)`)).find(Boolean)?.focus();
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  const button = (key, text, label, onclick, disabled = false) => h('button', {
+    type: 'button', className: 'icon', 'data-key': key, onclick, disabled, 'aria-label': label,
   }, text);
 
-  const move = (from, to) => {
-    ranking.splice(to, 0, ...ranking.splice(from, 1));
-    render();
-  };
+  const move = (candidate, from, to, ...focusKeys) => update(
+    () => ranking.splice(to, 0, ...ranking.splice(from, 1)), ...focusKeys);
+
+  function rankedItem(candidate, position) {
+    const name = poll.candidates[candidate];
+    const up = `up-${candidate}`;
+    const down = `down-${candidate}`;
+    return h('li', { className: 'option ranked' },
+      h('span', { className: 'rank', 'aria-hidden': 'true' }, String(position + 1)),
+      h('span', { className: 'grow' }, name),
+      !poll.closed && h('span', { className: 'controls' },
+        button(up, '↑', `Move ${name} up`, () => move(candidate, position, position - 1, up, down), position === 0),
+        button(down, '↓', `Move ${name} down`, () => move(candidate, position, position + 1, down, up),
+          position === ranking.length - 1),
+        button(`remove-${candidate}`, '✕', `Remove ${name}`,
+          () => update(() => ranking.splice(position, 1), `add-${candidate}`))));
+  }
+
+  function unrankedItem(candidate) {
+    const name = poll.candidates[candidate];
+    return h('button', {
+      type: 'button',
+      className: 'option add',
+      'data-key': `add-${candidate}`,
+      'aria-label': `Add ${name}`,
+      disabled: poll.closed,
+      onclick: () => {
+        const next = unrankedCandidates().find((i) => i !== candidate);
+        update(() => ranking.push(candidate), `add-${next}`, `up-${candidate}`, `remove-${candidate}`);
+      },
+    },
+    h('span', { className: 'rank empty', 'aria-hidden': 'true' }, poll.closed ? '–' : '+'),
+    h('span', { className: 'grow' }, name));
+  }
 
   function render() {
-    const unranked = poll.candidates.map((_, i) => i).filter((i) => !ranking.includes(i));
+    const unranked = unrankedCandidates();
     element.replaceChildren(...[
-      h('h3', {}, 'Your ranking'),
-      ranking.length === 0
-        ? h('p', { className: 'muted' }, 'Add candidates below, best first.')
-        : h('ol', {}, ranking.map((candidate, position) => {
-          const name = poll.candidates[candidate];
-          return h('li', {}, h('div', { className: 'row' },
-            h('span', { className: 'grow' }, name),
-            button('↑', `Move ${name} up`, () => move(position, position - 1), position === 0),
-            button('↓', `Move ${name} down`, () => move(position, position + 1), position === ranking.length - 1),
-            button('✕', `Remove ${name}`, () => { ranking.splice(position, 1); render(); })));
-        })),
-      unranked.length > 0 && h('h3', {}, 'Not ranked'),
-      ...unranked.map((candidate) => {
-        const name = poll.candidates[candidate];
-        return h('div', { className: 'row' },
-          h('span', { className: 'grow' }, name),
-          button('Add', `Add ${name}`, () => { ranking.push(candidate); render(); }));
-      }),
+      ranking.length > 0 && h('h2', {}, 'Your ranking'),
+      ranking.length > 0 && h('ol', {}, ranking.map(rankedItem)),
+      unranked.length > 0 && h('h2', {}, ranking.length > 0 || poll.closed ? 'Not ranked' : 'Candidates'),
+      unranked.length > 0 && !poll.closed && h('p', { className: 'muted' },
+        ranking.length === 0 ? 'Tap in order of preference, favorite first.' : 'Tap to add. Ranking everyone is optional.'),
+      ...unranked.map(unrankedItem),
     ].filter(Boolean));
   }
 
@@ -112,58 +124,67 @@ async function showBallot(notice = '') {
   const poll = await request(pollUrl);
   const { ballot } = await request(`${pollUrl}/ballot`);
   const input = BALLOTS[poll.system](poll, ballot?.vote);
-  const message = h('p', { role: 'status' }, notice);
+  const message = h('p', { role: 'status', className: notice && 'success' }, notice);
+  const say = (text, tone = '') => {
+    message.className = tone;
+    message.textContent = text;
+  };
+  const nameInput = h('input', {
+    required: true, maxLength: 60, value: getVoterName() ?? '', autocomplete: 'name', placeholder: 'Enter your name',
+  });
   const submit = h('button', {}, ballot ? 'Update vote' : 'Submit vote');
 
   const form = h('form', {
+    oninput: () => say(ballot ? 'You have unsaved changes.' : ''),
     onsubmit: async (event) => {
       event.preventDefault();
-      const vote = input.read();
-      if (vote.length === 0) {
-        message.className = 'error';
-        message.textContent = 'Choose at least one candidate.';
+      const voterName = nameInput.value.trim();
+      if (!voterName) {
+        say('Enter your name.', 'error');
+        nameInput.focus();
         return;
       }
+      const vote = input.read();
+      if (vote.length === 0) {
+        say('Choose at least one candidate.', 'error');
+        return;
+      }
+      setVoterName(voterName);
       submit.disabled = true;
       try {
-        await request(`${pollUrl}/ballot`, { method: 'PUT', body: { voterName: getVoterName(), vote } });
-        await showBallot('Vote saved. You can change it until the vote is closed.');
+        await request(`${pollUrl}/ballot`, { method: 'PUT', body: { voterName, vote } });
+        await showBallot('✓ Vote saved. You can change it until the vote is closed.');
       } catch (error) {
         if (error.status === 409) return showBallot().catch(fail);
-        message.className = 'error';
-        message.textContent = error.message;
+        say(error.message, 'error');
         submit.disabled = false;
       }
     },
-  }, input.element, !poll.closed && submit, message);
+  },
+  !poll.closed && h('label', { className: 'name' }, 'Your name', nameInput),
+  input.element,
+  !poll.closed && h('div', { className: 'submit-bar' }, message, submit));
 
-  let state = ballot ? 'You have voted.' : 'You have not voted yet.';
-  if (poll.closed) state = ballot ? 'This vote is closed. Your ballot is shown below.' : 'This vote is closed. You did not vote.';
+  let badge = ballot ? 'You have voted' : 'Not voted yet';
+  if (poll.closed) badge = 'Closed';
 
   show(
-    h('h1', {}, poll.title),
-    h('p', { className: 'muted' }, SYSTEMS[poll.system].help),
-    h('p', {}, 'Voting as ', h('strong', {}, getVoterName()), ' ',
-      !poll.closed && h('button', {
-        className: 'link',
-        onclick: async () => {
-          await askName();
-          await showBallot(ballot ? 'Press "Update vote" to apply your new name.' : '').catch(fail);
-        },
-      }, 'change name')),
-    h('p', {}, state),
+    h('div', { className: 'hero' },
+      h('span', { className: ballot && !poll.closed ? 'badge done' : 'badge' }, badge),
+      h('h1', {}, poll.title),
+      h('p', { className: 'muted' }, SYSTEMS[poll.system].help)),
+    poll.closed && h('p', { className: 'notice' },
+      ballot ? 'This vote is closed. Your ballot is shown below.' : 'This vote is closed. You did not vote.'),
     form,
   );
 }
 
 function fail(error) {
-  show(h('h1', {}, 'Cannot vote'), h('p', { className: 'error' }, error.message));
+  show(h('h1', {}, 'Cannot vote'), h('p', { className: 'notice error' }, error.message));
 }
 
 async function start() {
   if (!pollId || !token) throw new Error('You need an invite link to vote.');
-  await request(pollUrl);
-  if (!getVoterName()) await askName();
   await showBallot();
 }
 
