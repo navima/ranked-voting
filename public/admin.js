@@ -142,8 +142,20 @@ function results(poll) {
   return [
     h('p', { className: 'verdict' }, verdict),
     poll.system === 'irv' ? roundsTable(poll) : scoreTable(poll),
-    h('p', {}, `${totalBallots} ballot(s)${totalBallots ? ` from: ${poll.voters.join(', ')}` : ''}`),
+    h('p', {}, `${totalBallots} ballot(s)`),
   ];
+}
+
+function ballotList(poll, onRemove) {
+  return h('ul', {}, poll.ballots.map(({ id, voterName, updatedAt }) => h('li', {},
+    h('div', { className: 'row' },
+      h('span', { className: 'grow' }, voterName, ' ',
+        h('span', { className: 'muted' }, new Date(updatedAt).toLocaleString())),
+      h('button', {
+        className: 'danger',
+        'aria-label': `Remove ballot from ${voterName}`,
+        onclick: () => onRemove(id, voterName),
+      }, 'Remove')))));
 }
 
 async function showPoll(id) {
@@ -200,12 +212,21 @@ async function showPoll(id) {
   function renderState() {
     status.textContent = `${SYSTEMS[poll.system].label} · ${poll.closed ? 'closed' : 'open'}`;
     closeButton.hidden = poll.closed;
-    resultsBox.replaceChildren(...results(poll).filter(Boolean));
+    resultsBox.replaceChildren(...[...results(poll), ballotList(poll, removeBallot)].filter(Boolean));
+  }
+
+  function removeBallot(ballotId, voterName) {
+    return guard(async () => {
+      if (!confirm(`Remove the ballot from ${voterName}? This cannot be undone.`)) return;
+      await api(`${url}/ballots/${ballotId}`, { method: 'DELETE' });
+      await refresh();
+    })();
   }
 
   async function refresh() {
     const latest = await api(url);
-    if (current !== renderId) return;
+    // Re-rendering unchanged data would needlessly drop focus from the Remove buttons.
+    if (current !== renderId || JSON.stringify(latest) === JSON.stringify(poll)) return;
     const inviteChanged = latest.inviteToken !== poll.inviteToken;
     poll = latest;
     if (inviteChanged) renderInvite();

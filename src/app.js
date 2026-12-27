@@ -9,6 +9,9 @@ const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 const randomToken = (bytes) => randomBytes(bytes).toString('base64url');
 
+// The voter id lets its holder change the ballot, so the admin only gets a hash of it.
+const ballotId = (voterId) => createHash('sha256').update(voterId).digest('base64url');
+
 function safeEqual(a, b) {
   const digest = (value) => createHash('sha256').update(value).digest();
   return timingSafeEqual(digest(a), digest(b));
@@ -118,9 +121,16 @@ export function createApp({ adminPassword, store }) {
     res.json({
       ...publicPoll(poll),
       inviteToken: poll.inviteToken,
-      voters: ballots.map((b) => b.voterName),
+      ballots: ballots.map((b) => ({ id: ballotId(b.voterId), voterName: b.voterName, updatedAt: b.updatedAt })),
       results: tally(poll.system, ballots.map((b) => b.vote), poll.candidates.length),
     });
+  });
+
+  admin.delete('/polls/:pollId/ballots/:ballotId', (req, res) => {
+    const ballot = store.listBallots(req.poll.id).find((b) => ballotId(b.voterId) === req.params.ballotId);
+    if (!ballot) return res.status(404).json({ error: 'Ballot not found.' });
+    store.deleteBallot(req.poll.id, ballot.voterId);
+    res.status(204).end();
   });
 
   admin.post('/polls/:pollId/invite', (req, res) => {

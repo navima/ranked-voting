@@ -33,7 +33,10 @@ export function openStore(path) {
     setInvite: db.prepare('UPDATE polls SET invite_token = ? WHERE id = ? AND invite_token IS NULL'),
     closePoll: db.prepare('UPDATE polls SET closed = 1 WHERE id = ?'),
     getBallot: db.prepare('SELECT voter_name, vote FROM ballots WHERE poll_id = ? AND voter_id = ?'),
-    listBallots: db.prepare('SELECT voter_name, vote FROM ballots WHERE poll_id = ? ORDER BY voter_name COLLATE NOCASE'),
+    listBallots: db.prepare(`
+      SELECT voter_id, voter_name, vote, updated_at FROM ballots
+      WHERE poll_id = ? ORDER BY voter_name COLLATE NOCASE, updated_at`),
+    deleteBallot: db.prepare('DELETE FROM ballots WHERE poll_id = ? AND voter_id = ?'),
     saveBallot: db.prepare(`
       INSERT INTO ballots (poll_id, voter_id, voter_name, vote, updated_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (poll_id, voter_id) DO UPDATE SET
@@ -59,7 +62,9 @@ export function openStore(path) {
     setInviteIfMissing: (id, token) => statements.setInvite.run(token, id),
     closePoll: (id) => statements.closePoll.run(id),
     getBallot: (pollId, voterId) => toBallot(statements.getBallot.get(pollId, voterId)),
-    listBallots: (pollId) => statements.listBallots.all(pollId).map(toBallot),
+    listBallots: (pollId) => statements.listBallots.all(pollId)
+      .map((row) => ({ voterId: row.voter_id, updatedAt: row.updated_at, ...toBallot(row) })),
+    deleteBallot: (pollId, voterId) => statements.deleteBallot.run(pollId, voterId),
     saveBallot(pollId, voterId, voterName, vote) {
       statements.saveBallot.run(pollId, voterId, voterName, JSON.stringify(vote), Date.now());
     },

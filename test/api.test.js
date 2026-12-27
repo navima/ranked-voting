@@ -61,6 +61,26 @@ describe('admin access', () => {
     assert.equal((await call(`/api/admin/polls/${id}/close`, { method: 'POST' })).status, 401);
   });
 
+  it('lets only the admin remove a ballot, without affecting other ballots', async () => {
+    const { id, token } = await newPoll();
+    const url = `/api/polls/${id}/ballot`;
+    const otherVoter = 'b'.repeat(32);
+    await call(url, { method: 'PUT', token, body: { voterName: 'Ann', vote: [0] } });
+    await call(url, { method: 'PUT', token, voterId: otherVoter, body: { voterName: 'Bob', vote: [1] } });
+    const { data } = await call(`/api/admin/polls/${id}`, { session: cookie });
+    assert.ok(!JSON.stringify(data).includes(VOTER));
+    const remove = `/api/admin/polls/${id}/ballots/${data.ballots[0].id}`;
+
+    assert.equal((await call(remove, { method: 'DELETE', token })).status, 401);
+    assert.equal((await call(remove, { method: 'DELETE', session: cookie })).status, 204);
+    assert.equal((await call(remove, { method: 'DELETE', session: cookie })).status, 404);
+
+    const after = await call(`/api/admin/polls/${id}`, { session: cookie });
+    assert.deepEqual(after.data.ballots.map((b) => b.voterName), ['Bob']);
+    assert.deepEqual(after.data.results.winners, [1]);
+    assert.equal((await call(url, { token })).data.ballot, null);
+  });
+
   it('keeps the same invite token once created', async () => {
     const { id, token } = await newPoll();
     const again = await call(`/api/admin/polls/${id}/invite`, { method: 'POST', session: cookie });
