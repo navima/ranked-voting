@@ -1,0 +1,13 @@
+services:
+  voting:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in your shell or in a .env file}
+    volumes:
+      - voting-data:/data
+    restart: unless-stopped
+
+volumes:
+  voting-data:

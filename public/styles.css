@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.4;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+header, .row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+header { justify-content: space-between; }
+.grow, .row input { flex: 1; min-width: 0; }
+
+label { display: block; margin: 0.75rem 0; }
+
+input:not([type=radio], [type=checkbox]), textarea, label > select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+input, textarea, select, button { font: inherit; padding: 0.4rem 0.6rem; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+
+button.link {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+  color: LinkText;
+}
+
+button.danger { color: #c62828; }
+
+.choice { display: flex; gap: 0.5rem; align-items: center; }
+label.score { display: flex; justify-content: space-between; align-items: center; }
+label.score > select { width: auto; margin: 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #8884; }
+progress { width: 100%; }
+.scroll { overflow-x: auto; }
+
+.winner td { font-weight: bold; }
+.eliminated { text-decoration: line-through; }
+.verdict { font-size: 1.2rem; font-weight: bold; }
+.muted { opacity: 0.7; }
+.error { color: #c62828; }

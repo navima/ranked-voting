@@ -1,0 +1,14 @@
+# Runs the published image. Copy this file anywhere and set ADMIN_PASSWORD.
+services:
+  ranked-voting:
+    image: ghcr.io/navima/ranked-voting:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in your shell or in a .env file}
+    volumes:
+      - voting-data:/data
+
+volumes:
+  voting-data:
