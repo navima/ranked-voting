@@ -68,7 +68,8 @@ export function createApp({ adminPassword, store }) {
     if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use(express.static(PUBLIC_DIR));
+  // Without this, CDNs such as Cloudflare keep serving stale scripts and styles after an update.
+  app.use(express.static(PUBLIC_DIR, { cacheControl: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
   app.use(express.json({ limit: '32kb' }));
 
   app.post('/api/admin/login', (req, res) => {
