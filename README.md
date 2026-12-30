@@ -57,10 +57,12 @@ Voting systems: plurality, approval, score (0-5), instant-runoff and Borda count
 | `ADMIN_PASSWORD` | none    | Required. Password for managing votes.    |
 | `PORT`           | `3000`  | HTTP port.                                |
 | `DATA_DIR`       | `data`  | Database directory (`/data` in Docker).   |
+| `MAX_DB_SIZE_MB` | `100`   | Maximum database size in MiB.             |
 
 ## Access rules and limits
 
 - Creating, inspecting and closing votes, and removing ballots, requires the admin password. Admin sessions last 12 hours and end when the server restarts.
 - Voting requires the vote's invite token, including for the admin. Only the admin can see results.
 - Voters are not authenticated. Each browser gets a random ID in local storage, which lets it change its own ballot. Someone who clears storage or switches devices can vote again, so share links only with people you trust and check the voter names.
+- When the database reaches `MAX_DB_SIZE_MB`, writes that need more space fail with "Storage is full". Removing ballots frees space for reuse; otherwise raise the limit and restart. The limit covers `votes.db`, not the temporary `-wal` and `-shm` files next to it.
 - There is no login rate limiting. If you expose the app to the internet, use a strong password and put it behind an HTTPS reverse proxy that sets `X-Forwarded-Proto`.

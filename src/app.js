@@ -5,6 +5,7 @@ import { SYSTEMS, tally } from './tally.js';
 
 const SESSION_COOKIE = 'admin_session';
 const SESSION_MS = 12 * 60 * 60 * 1000;
+const SQLITE_FULL = 13;
 const PUBLIC_DIR = fileURLToPath(new URL('../public', import.meta.url));
 
 const randomToken = (bytes) => randomBytes(bytes).toString('base64url');
@@ -183,6 +184,11 @@ export function createApp({ adminPassword, store }) {
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err, req, res, next) => {
+    // Also raised when the disk itself is full.
+    if (err.errcode === SQLITE_FULL) {
+      console.error(err);
+      return res.status(507).json({ error: 'Storage is full. Nothing was saved.' });
+    }
     const status = err.status ?? 500;
     if (status >= 500) console.error(err);
     res.status(status).json({ error: status >= 500 ? 'Internal server error.' : 'Bad request.' });

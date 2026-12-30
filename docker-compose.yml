@@ -5,6 +5,7 @@ services:
       - "3000:3000"
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in your shell or in a .env file}
+      MAX_DB_SIZE_MB: ${MAX_DB_SIZE_MB:-100}
     volumes:
       - voting-data:/data
     restart: unless-stopped

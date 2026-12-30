@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 
-export function openStore(path) {
+export const DEFAULT_MAX_SIZE_MB = 100;
+
+export function openStore(path, { maxSizeMb = DEFAULT_MAX_SIZE_MB } = {}) {
   const db = new DatabaseSync(path);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -22,6 +24,10 @@ export function openStore(path) {
       PRIMARY KEY (poll_id, voter_id)
     );
   `);
+  // Writes that would grow the database past this fail with SQLITE_FULL. A database that is
+  // already larger stays usable but cannot grow.
+  const { page_size: pageSize } = db.prepare('PRAGMA page_size').get();
+  db.exec(`PRAGMA max_page_count = ${Math.max(1, Math.floor((maxSizeMb * 1024 * 1024) / pageSize))}`);
 
   const statements = {
     insertPoll: db.prepare('INSERT INTO polls (id, title, system, candidates, created_at) VALUES (?, ?, ?, ?, ?)'),

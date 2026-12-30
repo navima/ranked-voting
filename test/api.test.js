@@ -124,3 +124,31 @@ describe('voting', () => {
     assert.equal((await call(url, { method: 'PUT', token, body: { voterName: 'Ann', vote: [2] } })).status, 400);
   });
 });
+
+describe('database size limit', () => {
+  it('rejects writes once the database is full', async () => {
+    const small = openStore(':memory:', { maxSizeMb: 1 });
+    const app = createApp({ adminPassword: PASSWORD, store: small }).listen(0);
+    await new Promise((resolve) => app.once('listening', resolve));
+    const mainBase = base;
+    base = `http://127.0.0.1:${app.address().port}`;
+    try {
+      const login = await call('/api/admin/login', { method: 'POST', body: { password: PASSWORD } });
+      const session = login.headers.get('set-cookie').split(';')[0];
+      const candidates = Array.from({ length: 30 }, (_, i) => `${i}`.padEnd(100, 'x'));
+      const body = { title: 'Big', system: 'irv', candidates };
+      let response;
+      for (let i = 0; i < 1000; i += 1) {
+        response = await call('/api/admin/polls', { method: 'POST', session, body });
+        if (response.status !== 201) break;
+      }
+      assert.equal(response.status, 507);
+      assert.match(response.data.error, /full/);
+      assert.equal((await call('/api/admin/polls', { session })).status, 200);
+    } finally {
+      base = mainBase;
+      app.close();
+      small.close();
+    }
+  });
+});
